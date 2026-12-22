@@ -35,9 +35,10 @@ const STATUS = {
   },
   sent: {label: 'Terkirim', icon: 'check', tint: '#047857', bg: '#D1FAE5'},
   failed: {label: 'Gagal', icon: 'x', tint: '#B91C1C', bg: '#FEE2E2'},
+  skipped: {label: 'Dilewati', icon: 'minus', tint: '#6B7280', bg: '#F3F4F6'},
 };
 
-const STATUS_ORDER = ['pending', 'processing', 'sent', 'failed'];
+const STATUS_ORDER = ['pending', 'processing', 'sent', 'failed', 'skipped'];
 
 const FILTERS = [
   {key: '', label: 'Semua'},
@@ -64,8 +65,8 @@ const NotificationQueueView = () => {
 
   const loadData = useCallback(async status => {
     const [res, counts] = await Promise.all([
-      getListNotificationQueue({page: 1, limit: 200, status}),
-      getNotificationQueueSummary(),
+      getListNotificationQueue({page: 1, limit: 200, status, recent_days: 30}),
+      getNotificationQueueSummary(false, 30),
     ]);
     if (res) {
       setList(res.rows);

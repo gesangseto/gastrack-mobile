@@ -43,10 +43,10 @@ export const getListNotificationQueue = async (
 };
 
 // Jumlah pesan per status untuk chip statistik.
-export const getNotificationQueueSummary = async (useAlert = false) => {
+export const getNotificationQueueSummary = async (useAlert = false, recentDays = null) => {
   return new Promise(resolve => {
     $axios
-      .get(`${url}/summary`)
+      .get(`${url}/summary${recentDays === 30 ? '?recent_days=30' : ''}`)
       .then(result => {
         const data = result.data;
         if (data.error) {
