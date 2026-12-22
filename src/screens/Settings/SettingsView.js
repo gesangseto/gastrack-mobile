@@ -16,6 +16,7 @@ import {logoutUser} from '../../resource/Login';
 import {getProfile, removeProfile} from '../../storage';
 import Icon from '@react-native-vector-icons/lucide';
 import SubscriptionView from './SubscriptionView';
+import {getSubscriptionStatus} from '../../resource/Subscription';
 
 const MENU = [
   {
@@ -87,6 +88,19 @@ const SettingsView = ({navigation, route, inline = false, subscriptionExpired = 
   const [profile, setProfileState] = useState(getProfile() || {});
   const [loggingOut, setLoggingOut] = useState(false);
   const [subscriptionOpen, setSubscriptionOpen] = useState(subscriptionExpired);
+  const [subscription, setSubscription] = useState(null);
+  const [reminderDismissed, setReminderDismissed] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    if (subscriptionOpen) return;
+    let focused = true;
+    setReminderDismissed(false);
+    setSubscription(null);
+    getSubscriptionStatus().then(status => {
+      if (focused) setSubscription(status);
+    });
+    return () => { focused = false; };
+  }, [subscriptionOpen]));
 
   useEffect(() => {
     if (subscriptionExpired) setSubscriptionOpen(true);
@@ -147,6 +161,19 @@ const SettingsView = ({navigation, route, inline = false, subscriptionExpired = 
         style={[styles.body, inline && styles.bodyInline]}
         contentContainerStyle={styles.bodyContent}>
         {inline && <Text style={styles.inlineTitle}>Setting</Text>}
+        {subscription?.active && subscription.days_remaining != null &&
+          subscription.days_remaining >= 0 && subscription.days_remaining <= 7 && !reminderDismissed && (
+          <View style={styles.reminder}>
+            <Text style={styles.reminderText}>
+              {subscription.days_remaining === 0 ? 'Subscription berakhir hari ini.' :
+                `Subscription berakhir dalam ${subscription.days_remaining} hari.`} Segera perpanjang masa aktif.
+            </Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tutup pengingat"
+              onPress={() => setReminderDismissed(true)} style={styles.dismiss}>
+              <Icon name="x" size={20} color="#854D0E" />
+            </TouchableOpacity>
+          </View>
+        )}
         <View style={styles.userCard}>
           <View style={styles.userAvatar}>
             <Icon name="user" size={26} color={color.primaryColor} />
@@ -203,6 +230,9 @@ const SettingsView = ({navigation, route, inline = false, subscriptionExpired = 
 export default SettingsView;
 
 const styles = StyleSheet.create({
+  reminder: {flexDirection: 'row', alignItems: 'center', padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#FEF3C7'},
+  reminderText: {flex: 1, color: '#854D0E'},
+  dismiss: {padding: 10},
   subscriptionBack: {flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16},
   subscriptionBackText: {color: color.primaryColor, fontSize: 16, fontWeight: '600'},
   body: {
