@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import LoadingButton from './LoadingButton';
+import SegmentedTabs from './SegmentedTabs';
 import color from '../constant/color';
 
 /**
@@ -43,6 +44,7 @@ const BlastCustomerPicker = ({
 }) => {
   const [selected, setSelected] = useState(() => new Set());
   const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('unsent');
 
   // Kunci unik customer. Catatan: ringkasan tagihan dari backend TIDAK
   // punya field `id` — hanya `customer_id`. Kalau kita memakai `c.id`, semua
@@ -56,18 +58,29 @@ const BlastCustomerPicker = ({
     if (visible) {
       setSelected(new Set());
       setQuery('');
+      setStatus('unsent');
     }
   }, [visible]);
 
+  const groups = useMemo(() => {
+    const result = {unsent: [], sent: []};
+    customers.forEach(c => {
+      // Log lama hanya mencatat waktu sukses, tanpa nominal invoice.
+      const sent = c.invoice_sent_at && (c.invoice_sent_amount == null ||
+        Number(c.invoice_sent_amount) === Number(c.remaining_amount));
+      result[sent ? 'sent' : 'unsent'].push(c);
+    });
+    return result;
+  }, [customers]);
   const filtered = useMemo(() => {
     const kw = query.trim().toLowerCase();
-    if (!kw) return customers;
-    return customers.filter(c =>
+    if (!kw) return groups[status];
+    return groups[status].filter(c =>
       `${c.customer_name || ''} ${c.customer_phone || ''}`
         .toLowerCase()
         .includes(kw),
     );
-  }, [customers, query]);
+  }, [groups, status, query]);
 
   const toggle = key => {
     setSelected(prev => {
@@ -146,6 +159,19 @@ const BlastCustomerPicker = ({
             </TouchableOpacity>
           </View>
 
+          <SegmentedTabs
+            value={status}
+            items={[
+              {key: 'unsent', label: 'Belum dikirim', qty: groups.unsent.length, qtyLabel: 'customer'},
+              {key: 'sent', label: 'Sudah dikirim', qty: groups.sent.length, qtyLabel: 'customer'},
+            ]}
+            onChange={next => {
+              if (!busy && next !== status) {
+                setSelected(new Set());
+                setStatus(next);
+              }
+            }}
+          />
           {/* Pencarian */}
           <View style={styles.searchWrap}>
             <Icon name="search" size={16} color="#9CA3AF" />

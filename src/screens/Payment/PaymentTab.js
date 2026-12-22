@@ -79,6 +79,8 @@ const PaymentTab = () => {
   const [blasting, setBlasting] = useState(false);
   // Modal checklist customer — fab Blast membukanya, bukan langsung mengirim.
   const [blastPickerOpen, setBlastPickerOpen] = useState(false);
+  const [blastCustomers, setBlastCustomers] = useState([]);
+  const openingBlast = useRef(false);
 
   // Session dropdown — daftar session dari store (cache MMKV). Tidak
   // di-fetch ulang saat kembali ke layar; refresh hanya via pull-to-refresh.
@@ -234,18 +236,27 @@ const PaymentTab = () => {
     Toast.show({type: 'success', text1: 'Blast Dijadwalkan', text2: summary});
   };
 
-  // FAB Blast membuka modal checklist. Lista customer yang bisa dipilih =
-  // customer dengan sisa tagihan > 0 pada tab Pending (data yang sudah
-  // difilter di `pending`). Tanpa session terpilih tidak ada yang bisa dikirim.
-  const handleOpenBlastPicker = () => {
-    if (blasting) {
+  // Muat status terbaru karena worker invoice berjalan setelah blast dijadwalkan.
+  const handleOpenBlastPicker = async () => {
+    if (blasting || openingBlast.current) {
       return;
     }
     if (!sessionValue) {
       Alert.alert('Blast Tagihan', 'Pilih session terlebih dahulu.');
       return;
     }
-    setBlastPickerOpen(true);
+    openingBlast.current = true;
+    setBlasting(true);
+    try {
+      const rows = await getPaymentSummaryList({session_id: sessionValue});
+      if (mountedRef.current && useSessionStore.getState().selectedSession?.id === sessionValue && Array.isArray(rows)) {
+        setBlastCustomers(rows.filter(row => Number(row.remaining_amount) > 0));
+        setBlastPickerOpen(true);
+      }
+    } finally {
+      openingBlast.current = false;
+      if (mountedRef.current) setBlasting(false);
+    }
   };
 
   // Filter customer by nama / no. HP (tab Pending & Paid)
@@ -548,7 +559,7 @@ const PaymentTab = () => {
         {/* Modal checklist customer untuk blast tagihan. */}
         <BlastCustomerPicker
           visible={blastPickerOpen}
-          customers={pending}
+          customers={blastCustomers}
           busy={blasting}
           onClose={() => setBlastPickerOpen(false)}
           onConfirm={handleBlast}

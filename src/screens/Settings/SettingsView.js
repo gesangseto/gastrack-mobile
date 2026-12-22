@@ -1,6 +1,7 @@
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import {
   Alert,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import Header from '../../layouts/Header';
 import {logoutUser} from '../../resource/Login';
 import {getProfile, removeProfile} from '../../storage';
 import Icon from '@react-native-vector-icons/lucide';
+import SubscriptionView from './SubscriptionView';
 
 const MENU = [
   {
@@ -53,6 +55,15 @@ const MENU = [
     screen: 'AppSettingView',
   },
   {
+    key: 'subscription',
+    title: 'Subscription',
+    desc: 'Paket, pembayaran, dan masa aktif',
+    icon: 'credit-card',
+    tint: '#2563EB',
+    bg: '#DBEAFE',
+    screen: 'SubscriptionView',
+  },
+  {
     key: 'calculator',
     title: 'Calculator',
     desc: 'Kalkulator konversi & markup harga',
@@ -72,9 +83,14 @@ const MENU = [
   },
 ];
 
-const SettingsView = ({navigation, route, inline = false}) => {
+const SettingsView = ({navigation, route, inline = false, subscriptionExpired = false}) => {
   const [profile, setProfileState] = useState(getProfile() || {});
   const [loggingOut, setLoggingOut] = useState(false);
+  const [subscriptionOpen, setSubscriptionOpen] = useState(subscriptionExpired);
+
+  useEffect(() => {
+    if (subscriptionExpired) setSubscriptionOpen(true);
+  }, [subscriptionExpired]);
 
   // Refresh kartu user saat kembali dari ProfileView
   useFocusEffect(
@@ -108,6 +124,16 @@ const SettingsView = ({navigation, route, inline = false}) => {
 
   return (
     <View style={{flex: 1, backgroundColor: color.white}}>
+      {inline && subscriptionOpen ? (
+        <>
+          <TouchableOpacity onPress={() => setSubscriptionOpen(false)} style={styles.subscriptionBack}>
+            <Icon name="arrow-left" size={20} color={color.primaryColor} />
+            <Text style={styles.subscriptionBackText}>Setting</Text>
+          </TouchableOpacity>
+          <SubscriptionView inline />
+        </>
+      ) : (
+      <>
       {!inline && (
         <StatusBar
           barStyle={'light-content'}
@@ -117,7 +143,9 @@ const SettingsView = ({navigation, route, inline = false}) => {
       {!inline && <Header title="Settings" />}
 
       {/* Kartu user */}
-      <View style={[styles.body, inline && styles.bodyInline]}>
+      <ScrollView
+        style={[styles.body, inline && styles.bodyInline]}
+        contentContainerStyle={styles.bodyContent}>
         {inline && <Text style={styles.inlineTitle}>Setting</Text>}
         <View style={styles.userCard}>
           <View style={styles.userAvatar}>
@@ -140,7 +168,9 @@ const SettingsView = ({navigation, route, inline = false}) => {
                 styles.menuRow,
                 index < MENU.length - 1 && styles.menuRowBorder,
               ]}
-              onPress={() => RootNavigation.navigate(item.screen)}>
+              onPress={() => inline && item.key === 'subscription'
+                ? setSubscriptionOpen(true)
+                : RootNavigation.navigate(item.screen)}>
               <View style={[styles.menuIcon, {backgroundColor: item.bg}]}>
                 <Icon name={item.icon} size={20} color={item.tint} />
               </View>
@@ -163,7 +193,9 @@ const SettingsView = ({navigation, route, inline = false}) => {
             {loggingOut ? 'Logging out...' : 'Logout'}
           </Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
+      </>
+      )}
     </View>
   );
 };
@@ -171,6 +203,8 @@ const SettingsView = ({navigation, route, inline = false}) => {
 export default SettingsView;
 
 const styles = StyleSheet.create({
+  subscriptionBack: {flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16},
+  subscriptionBackText: {color: color.primaryColor, fontSize: 16, fontWeight: '600'},
   body: {
     flex: 1,
     backgroundColor: color.white,
@@ -184,6 +218,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
     paddingTop: 12,
+  },
+  bodyContent: {
     paddingBottom: 90,
   },
   inlineTitle: {

@@ -1,7 +1,13 @@
 import Icon from '@react-native-vector-icons/lucide';
 import {useFocusEffect} from '@react-navigation/native';
 import {useCallback, useEffect, useState} from 'react';
-import {Alert, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
+import {
+  Alert,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import SessionDropdown from '../../components/SessionDropdown';
 import * as RootNavigation from '../../config/RootNavigation';
 import color from '../../constant/color';

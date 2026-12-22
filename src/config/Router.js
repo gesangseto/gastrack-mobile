@@ -36,6 +36,7 @@ import NotificationView from '../screens/Notification/NotificationView';
 import NotificationChannelEdit from '../screens/Notification/NotificationChannelEdit';
 import NotificationReportView from '../screens/Notification/NotificationReportView';
 import NotificationQueueView from '../screens/Notification/NotificationQueueView';
+import SubscriptionView from '../screens/Settings/SubscriptionView';
 
 const Router = () => {
   return (
@@ -87,6 +88,7 @@ const Router = () => {
         name="NotificationQueueView"
         component={NotificationQueueView}
       />
+      <Stack.Screen name="SubscriptionView" component={SubscriptionView} />
     </Stack.Navigator>
   );
 };

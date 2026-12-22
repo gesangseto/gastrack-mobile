@@ -23,6 +23,7 @@ import {
   setProfile,
   setSysConfig,
 } from '../storage';
+import {getSubscriptionStatus} from '../resource/Subscription';
 
 const Field = React.forwardRef(({icon, ...props}, ref) => (
   <View style={styles.field}>
@@ -75,6 +76,8 @@ const LoginView = ({navigation, route}) => {
     const checkLogin = async () => {
       const profile = await getProfile();
       if (profile) {
+        const subscription = await getSubscriptionStatus();
+        if (subscription) setProfile({...profile, subscription});
         // Pastikan konfigurasi tersimpan (mis. app di-update tanpa login ulang)
         if (!getSysConfig()) {
           const config = await fetchSysConfig();
