@@ -375,24 +375,43 @@ const PaymentTab = () => {
   };
 
   const renderHistory = item => {
-    const rec = RECORD_STATUS[item.status] || {
+    const isDebit = item.trans_type === 'DEBIT';
+    const rec = RECORD_STATUS[String(item.status)] || {
       label: 'UNKNOWN',
       color: '#C4C4C4',
     };
+    const methodLabel = (item.payment_method || item.extra_info || '—').replace(
+      '_',
+      ' ',
+    );
     return (
-      <View key={item.id} style={styles.card}>
+      <View
+        key={`${item.trans_type || 'PAYMENT'}-${item.id}`}
+        style={styles.card}>
         <View style={styles.iconBox}>
-          <Icon name="wallet" size={22} color={color.primaryColor} />
+          <Icon
+            name={isDebit ? 'arrow-up-right' : 'wallet'}
+            size={22}
+            color={isDebit ? color.danger : color.primaryColor}
+          />
         </View>
         <View style={styles.info}>
           <Text style={styles.name} numberOfLines={1}>
             {item.customer_name || `Customer #${item.customer_id}`}
           </Text>
           <Text style={styles.sub} numberOfLines={1}>
-            {item.payment_method || '—'}
+            {isDebit ? `DEBIT · ${methodLabel}` : methodLabel}
             {item.reference_number ? ` • ${item.reference_number}` : ''}
           </Text>
-          <Text style={styles.amountValue}>{formatRupiah(item.amount)}</Text>
+          <Text
+            style={[styles.amountValue, isDebit && {color: color.danger}]}>
+            {isDebit ? `- ${formatRupiah(item.amount)}` : formatRupiah(item.amount)}
+          </Text>
+          {item.notes ? (
+            <Text style={styles.sub} numberOfLines={1}>
+              {item.notes}
+            </Text>
+          ) : null}
           <Text style={styles.date}>
             {item.payment_date
               ? moment(item.payment_date).format('DD MMM YYYY, HH:mm')
@@ -402,7 +421,7 @@ const PaymentTab = () => {
           </Text>
         </View>
         <View style={[styles.badge, {backgroundColor: rec.color}]}>
-          <Text style={styles.badgeText}>{rec.label}</Text>
+          <Text style={styles.badgeText}>{isDebit ? 'DEBIT' : rec.label}</Text>
         </View>
       </View>
     );
@@ -424,7 +443,7 @@ const PaymentTab = () => {
       qtyLabel: 'customer',
     },
     {key: 'Paid', label: 'Paid', qty: paid.length, qtyLabel: 'customer'},
-    {key: 'Riwayat', label: 'Riwayat', qty: history.length, qtyLabel: 'trx'},
+    {key: 'Riwayat', label: 'Riwayat', qty: filteredHistory.length, qtyLabel: 'trx'},
   ];
 
   const emptyText =
@@ -523,7 +542,7 @@ const PaymentTab = () => {
             data={list}
             renderItem={({item}) => renderItem(item)}
             keyExtractor={(item, index) =>
-              (item.id || item.customer_id)?.toString() || index.toString()
+              `${item.trans_type || 'BILL'}-${item.id || item.customer_id || index}`
             }
             contentContainerStyle={styles.listContent}
             refreshControl={

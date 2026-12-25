@@ -30,6 +30,7 @@ import CountryEdit from '../screens/Country/CountryEdit';
 import SessionView from '../screens/Session/SessionView';
 import PaymentCreate from '../screens/Payment/PaymentCreate';
 import PaymentCustomerDetail from '../screens/Payment/PaymentCustomerDetail';
+import PaymentDebit from '../screens/Payment/PaymentDebit';
 import MessageTemplateList from '../screens/MessageTemplate/MessageTemplateList';
 import MessageTemplateEdit from '../screens/MessageTemplate/MessageTemplateEdit';
 import NotificationView from '../screens/Notification/NotificationView';
@@ -72,6 +73,7 @@ const Router = () => {
         name="PaymentCustomerDetail"
         component={PaymentCustomerDetail}
       />
+      <Stack.Screen name="PaymentDebit" component={PaymentDebit} />
       <Stack.Screen name="Form" component={Form} />
       <Stack.Screen name="MessageTemplateList" component={MessageTemplateList} />
       <Stack.Screen name="MessageTemplateEdit" component={MessageTemplateEdit} />

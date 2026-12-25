@@ -16,12 +16,14 @@ import color from '../../constant/color';
 import Header from '../../layouts/Header';
 import Toast from 'react-native-toast-message';
 import {
+  getPaymentHistory,
   getPaymentItems,
   getPaymentSummary,
   sendInvoice,
 } from '../../resource/Payment';
 import {downloadInvoicePdf} from '../../helper/downloadInvoice';
 import ImageThumbnail from '../../components/ImageThumbnail';
+import SegmentedTabs from '../../components/SegmentedTabs';
 
 // Detail tagihan customer — dibuka dari tab Pending/Paid di menu Payment.
 // Menampilkan ringkasan tagihan + daftar item yang dipesan customer pada
@@ -54,6 +56,8 @@ const PaymentCustomerDetail = ({route}) => {
   const {customer_id, session_id} = route.params || {};
   const [summary, setSummary] = useState(null);
   const [items, setItems] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [activeTab, setActiveTab] = useState('Item');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -70,9 +74,10 @@ const PaymentCustomerDetail = ({route}) => {
 
   const loadData = async () => {
     setLoading(true);
-    const [s, it] = await Promise.all([
+    const [s, it, hist] = await Promise.all([
       getPaymentSummary(customer_id, session_id, false),
       getPaymentItems(customer_id, session_id, false),
+      getPaymentHistory({customer_id, session_id}, false),
     ]);
     if (!mountedRef.current) {
       return;
@@ -82,6 +87,9 @@ const PaymentCustomerDetail = ({route}) => {
     }
     if (it) {
       setItems(it);
+    }
+    if (hist) {
+      setHistory(hist);
     }
     setLoading(false);
   };
@@ -189,6 +197,12 @@ const PaymentCustomerDetail = ({route}) => {
                 </Text>
               </View>
               <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Saldo Deposit</Text>
+                <Text style={styles.summaryDeposit}>
+                  {formatCurrency(summary?.deposit_balance || 0)}
+                </Text>
+              </View>
+              <View style={[styles.summaryRow, {marginTop: 6, borderTopWidth: 1, borderTopColor: '#E5E5E5', paddingTop: 8}]}>
                 <Text style={styles.summaryLabel}>Invoice Terakhir</Text>
                 <Text
                   style={[
@@ -220,81 +234,181 @@ const PaymentCustomerDetail = ({route}) => {
               ) : null}
             </View>
 
-            {/* Daftar item yang dipesan — header fix, list scrollable */}
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Item Dipesan</Text>
-              <View style={styles.countBadge}>
-                <Text style={styles.countBadgeText}>
-                  {items.length} record • {summary?.total_quantity || 0} pcs
-                </Text>
-              </View>
-            </View>
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              style={styles.itemList}>
-              {items.length === 0 ? (
-                <Text style={styles.emptyText}>
-                  Tidak ada item pada session ini
-                </Text>
-              ) : (
-                items.map(item => {
-                  const total =
-                    Number(item.quantity || 0) * Number(item.local_price || 0);
-                  const itemColor =
-                    ITEM_STATUS_COLOR[String(item.status)] || '#C4C4C4';
-                  return (
-                    <View key={item.id} style={styles.itemCard}>
-                      <ImageThumbnail
-                        filename={item.photo_thumbnail || item.photo_path}
-                        size={56}
-                        radius={12}
-                      />
-                      <View style={styles.itemInfo}>
-                        <Text style={styles.itemName} numberOfLines={2}>
-                          {item.item_name ||
-                            item.product_name ||
-                            `Item #${item.id}`}
-                        </Text>
-                        <Text style={styles.itemSub}>
-                          {item.barcode || '-'}
-                        </Text>
-                        <View style={styles.itemPriceRow}>
-                          <Text style={styles.itemQtyText}>
-                            {Number(item.quantity || 0)} pcs ×{' '}
-                            {formatCurrency(item.local_price)}/pcs
-                          </Text>
+            {/* Tab Item Dipesan & Riwayat customer */}
+            <SegmentedTabs
+              items={[
+                {
+                  key: 'Item',
+                  label: 'Item',
+                  qtyText: `${items.length} record · ${summary?.total_quantity || 0} pcs`,
+                },
+                {
+                  key: 'Riwayat',
+                  label: 'Riwayat',
+                  qty: history.length,
+                  qtyLabel: 'trx',
+                },
+              ]}
+              value={activeTab}
+              onChange={setActiveTab}
+              style={{marginTop: 0, marginBottom: 10}}
+            />
+
+            {activeTab === 'Item' ? (
+              <>
+                <ScrollView
+                  showsVerticalScrollIndicator={false}
+                  style={styles.itemList}>
+                  {items.length === 0 ? (
+                    <Text style={styles.emptyText}>
+                      Tidak ada item pada session ini
+                    </Text>
+                  ) : (
+                    items.map(item => {
+                      const total =
+                        Number(item.quantity || 0) * Number(item.local_price || 0);
+                      const itemColor =
+                        ITEM_STATUS_COLOR[String(item.status)] || '#C4C4C4';
+                      return (
+                        <View key={item.id} style={styles.itemCard}>
+                          <ImageThumbnail
+                            filename={item.photo_thumbnail || item.photo_path}
+                            size={56}
+                            radius={12}
+                          />
+                          <View style={styles.itemInfo}>
+                            <Text style={styles.itemName} numberOfLines={2}>
+                              {item.item_name ||
+                                item.product_name ||
+                                `Item #${item.id}`}
+                            </Text>
+                            <Text style={styles.itemSub}>
+                              {item.barcode || '-'}
+                            </Text>
+                            <View style={styles.itemPriceRow}>
+                              <Text style={styles.itemQtyText}>
+                                {Number(item.quantity || 0)} pcs ×{' '}
+                                {formatCurrency(item.local_price)}/pcs
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={styles.itemRight}>
+                            <View
+                              style={[
+                                styles.itemBadge,
+                                {backgroundColor: itemColor},
+                              ]}>
+                              <Text style={styles.itemBadgeText}>
+                                {item.status_name || item.status}
+                              </Text>
+                            </View>
+                            <Text style={styles.itemTotal} numberOfLines={1}>
+                              {formatCurrency(total)}
+                            </Text>
+                          </View>
                         </View>
-                      </View>
-                      <View style={styles.itemRight}>
+                      );
+                    })
+                  )}
+                </ScrollView>
+
+                {/* Total harga seluruh item tagihan + quantity (pcs) */}
+                {items.length > 0 && (
+                  <View style={styles.totalBar}>
+                    <Text style={styles.totalBarLabel}>
+                      Total Harga Item · {summary?.total_quantity || 0} pcs
+                    </Text>
+                    <Text style={styles.totalBarValue}>
+                      {formatCurrency(summary?.grand_total)}
+                    </Text>
+                  </View>
+                )}
+              </>
+            ) : (
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={styles.itemList}>
+                {history.length === 0 ? (
+                  <Text style={styles.emptyText}>
+                    Belum ada riwayat transaksi pada session ini
+                  </Text>
+                ) : (
+                  history.map(h => {
+                    const isDebit = h.trans_type === 'DEBIT';
+                    const methodLabel = (
+                      h.payment_method ||
+                      h.extra_info ||
+                      '—'
+                    ).replace('_', ' ');
+                    const badgeColor = isDebit
+                      ? color.danger
+                      : h.status === 1
+                      ? color.success
+                      : h.status === 0
+                      ? color.warning
+                      : color.danger;
+                    const badgeLabel = isDebit
+                      ? 'DEBIT'
+                      : h.status === 1
+                      ? 'SUCCESS'
+                      : h.status === 0
+                      ? 'PENDING'
+                      : 'CANCELLED';
+                    return (
+                      <View
+                        key={`${h.trans_type || 'PAYMENT'}-${h.id}`}
+                        style={styles.itemCard}>
                         <View
                           style={[
-                            styles.itemBadge,
-                            {backgroundColor: itemColor},
+                            styles.historyIconBox,
+                            isDebit && {backgroundColor: '#FEE2E2'},
                           ]}>
-                          <Text style={styles.itemBadgeText}>
-                            {item.status_name || item.status}
+                          <Icon
+                            name={isDebit ? 'arrow-up-right' : 'wallet'}
+                            size={18}
+                            color={isDebit ? color.danger : color.primaryColor}
+                          />
+                        </View>
+                        <View style={styles.itemInfo}>
+                          <Text style={styles.itemName} numberOfLines={1}>
+                            {isDebit ? `DEBIT · ${methodLabel}` : methodLabel}
+                          </Text>
+                          {h.notes ? (
+                            <Text style={styles.itemSub} numberOfLines={2}>
+                              {h.notes}
+                            </Text>
+                          ) : null}
+                          <Text style={styles.itemSub}>
+                            {h.payment_date || h.created_date
+                              ? moment(h.payment_date || h.created_date).format(
+                                  'DD MMM YYYY, HH:mm',
+                                )
+                              : ''}
                           </Text>
                         </View>
-                        <Text style={styles.itemTotal} numberOfLines={1}>
-                          {formatCurrency(total)}
-                        </Text>
+                        <View style={styles.itemRight}>
+                          <View
+                            style={[
+                              styles.itemBadge,
+                              {backgroundColor: badgeColor},
+                            ]}>
+                            <Text style={styles.itemBadgeText}>{badgeLabel}</Text>
+                          </View>
+                          <Text
+                            style={[
+                              styles.itemTotal,
+                              isDebit && {color: color.danger},
+                            ]}
+                            numberOfLines={1}>
+                            {isDebit ? '- ' : ''}
+                            {formatCurrency(h.amount)}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  );
-                })
-              )}
-            </ScrollView>
-
-            {/* Total harga seluruh item tagihan + quantity (pcs) */}
-            {items.length > 0 && (
-              <View style={styles.totalBar}>
-                <Text style={styles.totalBarLabel}>
-                  Total Harga Item · {summary?.total_quantity || 0} pcs
-                </Text>
-                <Text style={styles.totalBarValue}>
-                  {formatCurrency(summary?.grand_total)}
-                </Text>
-              </View>
+                    );
+                  })
+                )}
+              </ScrollView>
             )}
           </>
         )}
@@ -305,6 +419,16 @@ const PaymentCustomerDetail = ({route}) => {
         <View style={styles.footerRow}>
           <TouchableOpacity
             onPress={() =>
+              RootNavigation.navigate('PaymentDebit', {
+                customer_id,
+                session_id,
+              })
+            }
+            style={styles.debitButtonInline}>
+            <Icon name="sliders-horizontal" size={18} color={color.white} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() =>
               RootNavigation.navigate('PaymentCreate', {
                 customer_id,
                 session_id,
@@ -312,7 +436,7 @@ const PaymentCustomerDetail = ({route}) => {
             }
             style={styles.payButtonInline}>
             <Icon name="wallet" size={18} color={color.white} />
-            <Text style={styles.payButtonText}>Bayar Tagihan</Text>
+            <Text style={styles.payButtonText}>Bayar</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={handleDownloadInvoice}
@@ -405,6 +529,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: color.white,
   },
+  depositBox: {
+    alignItems: 'flex-end',
+    marginRight: 10,
+  },
+  depositLabel: {
+    fontSize: 10,
+    color: '#9A9A9A',
+  },
+  depositValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: color.primaryColor,
+  },
   summaryBox: {
     backgroundColor: color.primaryLight,
     borderWidth: 1,
@@ -437,6 +574,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: color.danger,
+  },
+  summaryDeposit: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: color.primaryColor,
   },
   summaryInvoice: {
     fontSize: 13,
@@ -500,6 +642,14 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 12,
     backgroundColor: color.primaryLight,
+  },
+  historyIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: color.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   itemInfo: {
     flex: 1,
@@ -581,6 +731,14 @@ const styles = StyleSheet.create({
   footerRow: {
     flexDirection: 'row',
     gap: 10,
+  },
+  debitButtonInline: {
+    width: 46,
+    borderRadius: 16,
+    backgroundColor: color.danger,
+    height: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   payButtonInline: {
     flex: 3,

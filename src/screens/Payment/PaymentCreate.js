@@ -184,13 +184,13 @@ const PaymentCreate = ({route}) => {
       });
       return;
     }
+    // Jika melebihi tagihan, sisa masuk ke deposit
     if (summary && value > summary.remaining_amount) {
       Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: `Melebihi sisa tagihan (${formatRupiah(summary.remaining_amount)})`,
+        type: 'success',
+        text1: 'Catatan',
+        text2: `Kelebihan ${formatRupiah(value - summary.remaining_amount)} masuk saldo deposit`,
       });
-      return;
     }
     // Guard anti-duplikat: menolak request kedua secara sinkron (ref lock),
     // bukan hanya lewat state yang baru berlaku setelah render.

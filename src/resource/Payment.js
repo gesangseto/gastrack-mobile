@@ -64,7 +64,7 @@ export const getPaymentHistory = async (property = {}, useAlert = true) => {
   const query_string = qs.toString();
   return new Promise(resolve => {
     $axios
-      .get(`${paymentUrl}/history?${query_string}`)
+      .get(`${paymentUrl}/history-all?${query_string}`)
       .then(result => {
         let data = result.data;
         if (data.error) {
@@ -143,8 +143,6 @@ export const getPaymentItems = async (
 };
 
 // Buat payment baru (PUT) — pembayaran bertahap per customer.
-// Params: { customer_id, session_id, amount, payment_method, payment_date?, reference_number?, notes?, created_by? }
-// session_id = session tempat pembayaran dicatat (untuk filter riwayat per session).
 export const createPayment = async (Params = {}, useAlert = true) => {
   return new Promise(resolve => {
     $axios
@@ -159,6 +157,32 @@ export const createPayment = async (Params = {}, useAlert = true) => {
           type: 'success',
           text1: 'Success',
           text2: 'Payment berhasil disimpan',
+        });
+        return resolve(data.data?.[0] || true);
+      })
+      .catch(e => {
+        notifyError(e.message, useAlert);
+        return resolve(false);
+      });
+  });
+};
+
+// Buat debit/koreksi baru (PUT) — koreksi saldo/tarik deposit.
+// Params: { customer_id, session_id, type, amount, notes, payment_id? }
+export const createDebit = async (Params = {}, useAlert = true) => {
+  return new Promise(resolve => {
+    $axios
+      .put(`${paymentUrl}/debit`, Params)
+      .then(result => {
+        let data = result.data;
+        if (data.error) {
+          notifyError(data.message, useAlert);
+          return resolve(false);
+        }
+        Toast.show({
+          type: 'success',
+          text1: 'Success',
+          text2: 'Debit/Koreksi berhasil disimpan',
         });
         return resolve(data.data?.[0] || true);
       })
