@@ -288,7 +288,7 @@ const PaymentCreate = ({route}) => {
                   <View style={styles.summaryRow}>
                     <Text style={styles.summaryLabel}>Sudah Dibayar</Text>
                     <Text style={styles.summaryPaid}>
-                      {formatRupiah(summary.total_paid)}
+                      {formatRupiah(summary.net_paid)}
                     </Text>
                   </View>
                   <View style={styles.summaryRow}>

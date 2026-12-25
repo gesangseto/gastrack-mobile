@@ -1,14 +1,12 @@
 /* Service Worker — Jastip Center PWA
  *
  * Strategi:
- * - App shell (HTML/JS/CSS/ikon) → cache-first, agar app bisa dibuka cepat
- *   dan tetap tampil saat koneksi jelek.
+ * - App shell → ambil versi terbaru saat online, pakai cache saat offline.
  * - Request API (backend, origin berbeda) → TIDAK di-cache (network only),
  *   supaya data selalu segar dan tidak ada data basi.
  *
- * Naikkan CACHE_VERSION setiap kali build agar cache lama dibuang.
  */
-const CACHE_VERSION = 'jastip-v2';
+const CACHE_VERSION = 'jastip-v4';
 const APP_SHELL = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', event => {
@@ -63,11 +61,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Aset statis same-origin → cache-first.
+  // Aset statis same-origin → ambil versi terbaru saat online.
   event.respondWith(
-    caches.match(request).then(cached => {
-      if (cached) return cached;
-      return fetch(request)
+    fetch(request)
         .then(response => {
           // Simpan hanya respons sukses & same-origin.
           if (response && response.status === 200 && response.type === 'basic') {
@@ -79,7 +75,6 @@ self.addEventListener('fetch', event => {
           }
           return response;
         })
-        .catch(() => cached || Response.error());
-    }),
+        .catch(() => caches.match(request).then(cached => cached || Response.error())),
   );
 });

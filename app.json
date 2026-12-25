@@ -22,6 +22,11 @@
       "themeColor": "#1E3A8A",
       "backgroundColor": "#FFFFFF",
       "description": "Jastip Center - Your Warehouse Partner"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7caa80e1-c1d0-49c4-9003-fb17c9b74d5d"
+      }
     }
   }
 }

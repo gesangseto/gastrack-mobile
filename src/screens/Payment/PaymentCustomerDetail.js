@@ -187,7 +187,7 @@ const PaymentCustomerDetail = ({route}) => {
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Sudah Dibayar</Text>
                 <Text style={styles.summaryPaid}>
-                  {formatCurrency(summary?.total_paid)}
+                  {formatCurrency(summary?.net_paid)}
                 </Text>
               </View>
               <View style={styles.summaryRow}>

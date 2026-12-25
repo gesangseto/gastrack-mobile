@@ -80,7 +80,7 @@ const PaymentDebit = ({route}) => {
               </View>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Sudah Dibayar</Text>
-                <Text style={styles.summaryPaid}>{formatCurrency(summary.total_paid)}</Text>
+                <Text style={styles.summaryPaid}>{formatCurrency(summary.net_paid)}</Text>
               </View>
               <View style={styles.summaryRow}>
                 <Text style={styles.summaryLabel}>Sisa Tagihan</Text>
