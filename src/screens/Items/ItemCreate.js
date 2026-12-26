@@ -129,46 +129,47 @@ const ItemCreate = ({navigation, route}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Pencarian otomatis customer saat nomor sudah >= 3 digit (debounce 500ms)
+  // Pencarian otomatis customer saat nomor >= 3 digit atau nama >= 2 karakter
   useEffect(() => {
     const phone = formData.customer_phone;
-    // Bandingkan dalam format yang sama (local digits) agar guard akurat
+    const nameQuery = formData.customer_name;
     const selectedLocal =
       selectedCustomer && toLocalDigits(selectedCustomer.phone);
+    
     if (
-      !phone ||
-      phone.length < 3 ||
-      (selectedLocal && selectedLocal === phone)
+      (!phone || phone.length < 3) &&
+      (!nameQuery || nameQuery.trim().length < 3) ||
+      (selectedCustomer) // JANGAN cari jika sudah ada customer terpilih
     ) {
       setCustomerSuggestions([]);
       setShowSuggestions(false);
       setShowAddCustomer(false);
       return;
     }
-    const timer = setTimeout(() => searchCustomer(phone), 500);
+    const timer = setTimeout(() => searchCustomer(phone, nameQuery), 500);
     return () => clearTimeout(timer);
-    // searchCustomer dibuat ulang tiap render — sengaja tidak dijadikan dep
-    // agar debounce tidak ter-reset oleh render lain
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.customer_phone, selectedCustomer]);
+  }, [formData.customer_phone, formData.customer_name, selectedCustomer]);
 
   // Ref untuk membatalkan hasil pencarian yang sudah basi (stale)
   const searchSeqRef = useRef(0);
 
-  const searchCustomer = async phone => {
+  const searchCustomer = async (phone, name) => {
     const seq = ++searchSeqRef.current;
     setCustomerSearching(true);
     setShowSuggestions(true);
+    
+    // Kembalikan ke format 'search' tunggal agar backend lama tetap bekerja
+    // Sesuai permintaan: jangan sentuh backend, sesuaikan kiriman Android
+    let searchTerm = phone || name || '';
+    
     let result = await getListCustomer(
-      {search: phone, page: 1, limit: 5},
+      {search: searchTerm, page: 1, limit: 5},
       false,
     );
+    
     setCustomerSearching(false);
-    // Hasil basi (input berubah / customer sudah dipilih) — jangan tampilkan
     if (seq !== searchSeqRef.current) return;
     if (result) {
-      // Jika ada kecocokan persis, langsung pilih customer tsb
-      // (bandingkan dalam local digits agar format +62 vs 8xx cocok)
       const exact = result.find(c => toLocalDigits(c.phone) === phone);
       if (exact) {
         selectCustomer(exact);
@@ -184,8 +185,7 @@ const ItemCreate = ({navigation, route}) => {
   };
 
   const handlePhoneChange = value => {
-    searchSeqRef.current++; // batalkan pencarian yang sedang berjalan
-    // Hanya terima digit (prefix +62 ditampilkan terpisah)
+    searchSeqRef.current++;
     const digits = String(value).replace(/\D/g, '');
     setSelectedCustomer(null);
     setFormData({...formData, customer_phone: digits});
@@ -194,7 +194,11 @@ const ItemCreate = ({navigation, route}) => {
   const selectCustomer = cust => {
     searchSeqRef.current++; // batalkan pencarian yang sedang berjalan
     setSelectedCustomer(cust);
-    setFormData({...formData, customer_phone: toLocalDigits(cust.phone)});
+    setFormData({
+      ...formData,
+      customer_phone: toLocalDigits(cust.phone),
+      customer_name: cust.name,
+    });
     setCustomerSuggestions([]);
     setShowSuggestions(false);
     setShowAddCustomer(false);
@@ -204,15 +208,21 @@ const ItemCreate = ({navigation, route}) => {
   const clearCustomer = () => {
     searchSeqRef.current++; // batalkan pencarian yang sedang berjalan
     setSelectedCustomer(null);
-    setFormData({...formData, customer_phone: ''});
+    setFormData({...formData, customer_phone: '', customer_name: ''});
     setCustomerSuggestions([]);
     setShowSuggestions(false);
     setShowAddCustomer(false);
     phoneRef.current?.focus();
   };
 
+  const closeAddCustomer = () => {
+    setShowAddCustomer(false);
+    setFormData({...formData, customer_phone: '', customer_name: ''});
+    setNewCustomerAddress('');
+  };
+
   const saveNewCustomer = async () => {
-    if (!newCustomerName.trim()) {
+    if (!formData.customer_name?.trim()) { // Gunakan formData.customer_name langsung
       Toast.show({
         type: 'error',
         text1: 'Error',
@@ -233,19 +243,18 @@ const ItemCreate = ({navigation, route}) => {
     setSavingCustomer(true);
     try {
       const saved = await createCustomer({
-        name: newCustomerName.trim(),
+        name: formData.customer_name.trim(), // Ambil dari formData
         phone: fullPhone,
         address: newCustomerAddress.trim(),
       });
       if (saved) {
         setSelectedCustomer({
           id: saved.id,
-          name: saved.name || newCustomerName.trim(),
+          name: saved.name || formData.customer_name.trim(),
           phone: saved.phone || fullPhone,
           address: saved.address || newCustomerAddress.trim(),
         });
         setShowAddCustomer(false);
-        setNewCustomerName('');
         setNewCustomerAddress('');
       }
     } finally {
@@ -472,36 +481,62 @@ const ItemCreate = ({navigation, route}) => {
                 Satu baris mewakili {formData.quantity || 0} pcs. Harga di bawah
                 adalah harga per pcs, bukan total.
               </Text>
-              <InputText
-                ref={phoneRef}
-                label="Phone No."
-                required={true}
-                showError={true}
-                prefix={phonePrefix}
-                keyboardType="phone-pad"
-                maxLength={15}
-                value={formData.customer_phone}
-                onChangeText={handlePhoneChange}
-                placeholder="81234567890"
-                returnKeyType="next"
-                onSubmitEditing={() => costPriceRef.current?.focus()}
-                rightIcon={
-                  selectedCustomer ? (
-                    <Icon name="x" size={18} color="#999" />
-                  ) : null
-                }
-                onPressRightIcon={clearCustomer}
-              />
+              <View style={styles.row}>
+                <View style={[styles.rowItem, {flex: 7}]}>
+                  <InputText
+                    ref={phoneRef}
+                    label="Phone No."
+                    required={true}
+                    showError={true}
+                    prefix={phonePrefix}
+                    keyboardType="phone-pad"
+                    maxLength={15}
+                    value={formData.customer_phone}
+                    onChangeText={handlePhoneChange}
+                    placeholder="81234567890"
+                    returnKeyType="next"
+                    onSubmitEditing={() => costPriceRef.current?.focus()}
+                    rightIcon={
+                      selectedCustomer ? (
+                        <Icon name="x" size={18} color="#999" />
+                      ) : null
+                    }
+                    onPressRightIcon={clearCustomer}
+                  />
+                </View>
+                <View style={[styles.rowItem, {flex: 5}]}>
+                  <InputText
+                    label="Nama Customer"
+                    required={true}
+                    showError={true}
+                    value={formData.customer_name || ''}
+                    onChangeText={value => {
+                      searchSeqRef.current++;
+                      setSelectedCustomer(null);
+                      setFormData({...formData, customer_name: value});
+                    }}
+                    placeholder="Cari nama"
+                    returnKeyType="next"
+                  />
+                </View>
+              </View>
 
               {/* Chip customer terpilih */}
               {selectedCustomer && (
                 <View style={styles.selectedCustomerBox}>
-                  <Text style={styles.selectedCustomerName}>
-                    {selectedCustomer.name || '—'}
-                  </Text>
-                  <Text style={styles.selectedCustomerPhone}>
-                    {selectedCustomer.phone}
-                  </Text>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <View>
+                      <Text style={styles.selectedCustomerName}>
+                        {selectedCustomer.name || '—'}
+                      </Text>
+                      <Text style={styles.selectedCustomerPhone}>
+                        {selectedCustomer.phone}
+                      </Text>
+                    </View>
+                    <TouchableOpacity onPress={clearCustomer}>
+                      <Icon name="x" size={20} color={color.danger} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               )}
 
@@ -540,20 +575,19 @@ const ItemCreate = ({navigation, route}) => {
               {/* Panel tambah customer baru jika nomor tidak ditemukan */}
               {showAddCustomer && (
                 <View style={styles.addCustomerBox}>
-                  <Text style={styles.addCustomerTitle}>
-                    Customer tidak ditemukan
-                  </Text>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <Text style={styles.addCustomerTitle}>
+                      Customer tidak ditemukan
+                    </Text>
+                    <TouchableOpacity onPress={closeAddCustomer}>
+                      <Icon name="x" size={20} color="#999" />
+                    </TouchableOpacity>
+                  </View>
                   <Text style={styles.addCustomerSubtitle}>
-                    Nomor {normalizePhone(formData.customer_phone)} belum
-                    terdaftar. Tambahkan customer baru:
+                    Nomor {formData.customer_phone ? normalizePhone(formData.customer_phone) : '-'}, Nama {formData.customer_name || '-'} belum terdaftar.
+                    {'\n'}Tambahkan customer baru:
                   </Text>
-                  <InputText
-                    label="Nama Customer"
-                    required={true}
-                    value={newCustomerName}
-                    onChangeText={setNewCustomerName}
-                    placeholder="Masukkan nama customer"
-                  />
+                  {/* Nama sudah diinput via field utama, tidak perlu input lagi di sini */}
                   <InputText
                     label="Alamat"
                     value={newCustomerAddress}

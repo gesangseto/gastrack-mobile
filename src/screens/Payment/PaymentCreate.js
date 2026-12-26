@@ -23,7 +23,7 @@ import {
 import {getProfile} from '../../storage';
 
 // Metode pembayaran (harus sama dengan PAYMENT_METHODS di backend)
-const PAYMENT_METHODS = ['CASH', 'BANK_TRANSFER', 'E_WALLET', 'OTHER'];
+const PAYMENT_METHODS = ['BANK_TRANSFER', 'E_WALLET', 'OTHER'];
 
 const formatRupiah = value => {
   const n = Number(value || 0);
