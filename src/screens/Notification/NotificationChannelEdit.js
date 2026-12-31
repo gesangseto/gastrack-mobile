@@ -80,22 +80,21 @@ const NotificationChannelEdit = ({route}) => {
 
   const loadWhatsapp = async () => {
     setWaLoading(true);
-    const status = await fetchWhatsAppStatus();
-    if (status) {setWaStatus(status);}
-    if (!status || !status.connected) {
+    setQr(null);
+    try {
+      const status = await fetchWhatsAppStatus();
+      setWaStatus(status || null);
+      if (!status || status.connected || status.session_exists) {return;}
       const qrData = await fetchWhatsAppQR();
       if (qrData) {
-        setWaStatus(prev => ({...prev, ...qrData}));
-        if (qrData.qr_base64) {
-          setQr(qrData.qr_base64);
-        } else if (qrData.qr_expired) {
-          setQr(null);
-        }
+        setWaStatus({...status, ...qrData});
+        setQr(qrData.qr_base64 || null);
       }
-    } else {
-      setQr(null);
+    } catch {
+      setWaStatus(null);
+    } finally {
+      setWaLoading(false);
     }
-    setWaLoading(false);
   };
 
   useEffect(() => {
@@ -265,10 +264,16 @@ const NotificationChannelEdit = ({route}) => {
                     {waStatus?.connected
                       ? 'WhatsApp terhubung.'
                       : waLoading
-                      ? 'Memuat status WhatsApp...'
+                      ? waStatus && !waStatus.session_exists ? 'Menyiapkan QR...' : 'Memuat status WhatsApp...'
+                      : !waStatus
+                      ? 'Gagal memuat status WhatsApp. Coba lagi.'
+                      : waStatus.session_exists
+                      ? waStatus.reconnecting
+                        ? 'Sesi tersimpan. WhatsApp sedang menyambung ulang.'
+                        : 'Sesi tersimpan. WhatsApp terputus.'
                       : waStatus?.qr_expired
                       ? 'QR sudah kedaluwarsa. Muat ulang QR.'
-                      : 'Scan QR berikut dari WhatsApp di HP nomor pengirim.'}
+                      : qr ? 'Scan QR berikut dari WhatsApp di HP nomor pengirim.' : 'QR belum tersedia. Coba lagi.'}
                   </Text>
                   {qr && !waStatus?.connected ? (
                     <Image source={{uri: qr}} style={styles.qrImage} />
@@ -280,7 +285,7 @@ const NotificationChannelEdit = ({route}) => {
                       onPress={loadWhatsapp}>
                       <Icon name="refresh-cw" size={14} color={color.primaryColor} />
                       <Text style={styles.secondaryBtnText}>
-                        {waLoading ? 'Memuat...' : 'Muat QR / Cek Status'}
+                        {waLoading ? 'Memuat...' : waStatus?.session_exists ? 'Cek Status' : 'Muat QR / Cek Status'}
                       </Text>
                     </TouchableOpacity>
                     {waStatus?.connected && (

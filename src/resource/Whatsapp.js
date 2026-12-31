@@ -8,7 +8,7 @@ const sessionUrl = '/api/v1/helper/whatsapp-session';
 export const fetchWhatsAppStatus = async (useAlert = false) => {
   return new Promise(resolve => {
     $axios
-      .get(`${whatsappUrl}/status`)
+      .get(`${whatsappUrl}/status`, {timeout: 8000})
       .then(result => {
         const data = result.data;
         if (data.error) {
@@ -32,7 +32,7 @@ export const fetchWhatsAppStatus = async (useAlert = false) => {
 export const fetchWhatsAppQR = async (useAlert = false) => {
   return new Promise(resolve => {
     $axios
-      .get(`${whatsappUrl}/qr`)
+      .get(`${whatsappUrl}/qr`, {timeout: 20000})
       .then(result => {
         const data = result.data;
         if (data.error) {
