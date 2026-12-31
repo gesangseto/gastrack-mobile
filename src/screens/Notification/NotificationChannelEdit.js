@@ -86,7 +86,11 @@ const NotificationChannelEdit = ({route}) => {
       const qrData = await fetchWhatsAppQR();
       if (qrData) {
         setWaStatus(prev => ({...prev, ...qrData}));
-        if (qrData.qr_base64) {setQr(qrData.qr_base64);}
+        if (qrData.qr_base64) {
+          setQr(qrData.qr_base64);
+        } else if (qrData.qr_expired) {
+          setQr(null);
+        }
       }
     } else {
       setQr(null);
