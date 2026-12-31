@@ -15,6 +15,7 @@ import {
 import * as RootNavigation from '../../config/RootNavigation';
 import color from '../../constant/color';
 import Header from '../../layouts/Header';
+import WarmupAction from './WarmupAction';
 import {
   getNotificationChannels,
   getNotificationChannelStatus,
@@ -195,7 +196,9 @@ const NotificationView = () => {
                         color={color.white}
                       />
                       <Text style={styles.warmLabel}>
-                        {defaultStatus.warmup_complete
+                        {defaultStatus.warmup_skipped
+                          ? 'Pemanasan dilewati'
+                          : defaultStatus.warmup_complete
                           ? 'Pemanasan selesai'
                           : 'Pemanasan nomor'}
                       </Text>
@@ -218,7 +221,9 @@ const NotificationView = () => {
                   <Text style={styles.waQuota}>
                     Kuota hari ini: {defaultStatus.daily_used || 0}/
                     {defaultStatus.daily_limit || 0} pesan
-                    {defaultStatus.warmup_complete
+                    {defaultStatus.warmup_skipped
+                      ? ` · sisa ${defaultStatus.daily_remaining} pesan`
+                      : defaultStatus.warmup_complete
                       ? ' · pemanasan selesai'
                       : ` · sisa ${defaultStatus.warmup_days_remaining || 0} hari`}
                   </Text>
@@ -237,6 +242,12 @@ const NotificationView = () => {
                 <Icon name="chevron-right" size={16} color="#E7E1F7" />
               </View>
             </TouchableOpacity>
+
+            <WarmupAction
+              key={defaultStatus?.phone_number || 'offline'}
+              status={defaultStatus}
+              refresh={loadStatuses}
+            />
 
             {/* Channel lain (send_wia / kirimi / ...) */}
             {channels.filter(c => c.code !== 'default').length > 0 && (

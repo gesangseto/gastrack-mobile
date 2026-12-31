@@ -52,6 +52,21 @@ export const fetchWhatsAppQR = async (useAlert = false) => {
   });
 };
 
+export const setWarmupSkipped = async (phone, skipped) => {
+  try {
+    const {data} = await $axios.post(`${whatsappUrl}/warmup/skip`, {
+      phone_number: phone, skipped, confirmed: true,
+    });
+    if (data.error || data.data?.[0]?.warmup_skipped !== skipped) {
+      throw new Error(data.message || 'Status belum berubah.');
+    }
+    return true;
+  } catch (error) {
+    Toast.show({type: 'error', text1: 'Gagal mengubah pemanasan', text2: error.message});
+    return false;
+  }
+};
+
 // Simpan session baru via PUT
 export const createWhatsAppSession = async (params = {}) => {
   return new Promise(resolve => {
