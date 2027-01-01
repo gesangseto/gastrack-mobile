@@ -1,4 +1,5 @@
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useContext, useState} from 'react';
+import {SubscriptionContext} from '../../subscriptionAccess';
 import {useSubscriptionTime} from '../../subscriptionTime';
 import {
   Alert,
@@ -17,7 +18,7 @@ import {logoutUser} from '../../resource/Login';
 import {getProfile, removeProfile} from '../../storage';
 import Icon from '@react-native-vector-icons/lucide';
 import SubscriptionView from './SubscriptionView';
-import {getSubscriptionStatus} from '../../resource/Subscription';
+
 
 const MENU = [
   {
@@ -85,27 +86,16 @@ const MENU = [
   },
 ];
 
-const SettingsView = ({navigation, route, inline = false, subscriptionExpired = false}) => {
+const SettingsView = ({inline = false}) => {
   const [profile, setProfileState] = useState(getProfile() || {});
-  const [loggingOut, setLoggingOut] = useState(false);
-  const [subscriptionOpen, setSubscriptionOpen] = useState(subscriptionExpired);
-  const [subscription, setSubscription] = useState(null);
+  const [subscriptionOpen, setSubscriptionOpen] = useState(false);
+  const {status: subscription} = useContext(SubscriptionContext);
   const [reminderDismissed, setReminderDismissed] = useState(false);
 
   useFocusEffect(useCallback(() => {
     if (subscriptionOpen) return;
-    let focused = true;
     setReminderDismissed(false);
-    setSubscription(null);
-    getSubscriptionStatus().then(status => {
-      if (focused) setSubscription(status);
-    });
-    return () => { focused = false; };
   }, [subscriptionOpen]));
-
-  useEffect(() => {
-    if (subscriptionExpired) setSubscriptionOpen(true);
-  }, [subscriptionExpired]);
 
   // Refresh kartu user saat kembali dari ProfileView
   useFocusEffect(
@@ -114,28 +104,6 @@ const SettingsView = ({navigation, route, inline = false, subscriptionExpired = 
     }, []),
   );
 
-  const onLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Apakah anda yakin ingin keluar?',
-      [
-        {text: 'Batal', style: 'cancel'},
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            setLoggingOut(true);
-            RootNavigation.navigateReplace('LoginView');
-            removeProfile();
-            setLoggingOut(false);
-            // Kirim ke Backend: hapus token sesi (sys_authentication)
-            await logoutUser();
-          },
-        },
-      ],
-      {cancelable: true},
-    );
-  };
 
   const {remaining, expiring} = useSubscriptionTime(subscription);
   return (
@@ -210,22 +178,33 @@ const SettingsView = ({navigation, route, inline = false, subscriptionExpired = 
           ))}
         </View>
 
-        {/* Logout */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          disabled={loggingOut}
-          onPress={onLogout}>
-          <Icon name="log-out" size={20} color="#EF4444" />
-          <Text style={styles.logoutText}>
-            {loggingOut ? 'Logging out...' : 'Logout'}
-          </Text>
-        </TouchableOpacity>
+        <LogoutButton />
       </ScrollView>
       </>
       )}
     </View>
   );
 };
+
+export function LogoutButton() {
+  const onLogout = () => Alert.alert('Logout', 'Apakah anda yakin ingin keluar?', [
+    {text: 'Batal', style: 'cancel'},
+    {
+      text: 'Logout', style: 'destructive',
+      onPress: () => {
+        const token = getProfile()?.token;
+        removeProfile();
+        if (token) logoutUser(token);
+      },
+    },
+  ], {cancelable: true});
+  return (
+    <TouchableOpacity accessibilityRole="button" style={styles.logoutButton} onPress={onLogout}>
+      <Icon name="log-out" size={20} color="#EF4444" />
+      <Text style={styles.logoutText}>Logout</Text>
+    </TouchableOpacity>
+  );
+}
 
 export default SettingsView;
 

@@ -10,7 +10,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as RootNavigation from '../../config/RootNavigation';
 import InputText from '../../components/InputText';
 import color from '../../constant/color';
 import {getProfile, removeProfile} from '../../storage';
@@ -47,7 +46,6 @@ const Profile = ({navigation, route}) => {
             <TouchableOpacity
               onPress={() => {
                 removeProfile();
-                RootNavigation.navigateReplace('LoginView');
               }}
               style={{
                 borderRadius: 15,

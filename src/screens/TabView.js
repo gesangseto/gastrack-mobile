@@ -1,9 +1,7 @@
 import Icon from '@react-native-vector-icons/lucide';
-import {useCallback, useEffect, useState} from 'react';
-import {useFocusEffect} from '@react-navigation/native';
+import {useEffect, useState} from 'react';
 import {
   Platform,
-  AppState,
   SafeAreaView,
   StatusBar,
   StyleSheet,
@@ -19,8 +17,6 @@ import Home from './Home/Home';
 import ItemTab from './Items/ItemTab';
 import PaymentTab from './Payment/PaymentTab';
 import SettingsView from './Settings/SettingsView';
-import {getProfile} from '../storage';
-import {getSubscriptionStatus} from '../resource/Subscription';
 
 // Urutan bottom navigation: Home • Chat • Batch • Item • Payment • Setting
 const TAB_ITEMS = [
@@ -33,15 +29,7 @@ const TAB_ITEMS = [
 ];
 
 const TabView = () => {
-  const profile = getProfile() || {};
-  const isSuperAdmin =
-    Number(profile.id) === 0 || profile.username === 'Super Admin';
-  const [subscriptionExpired, setSubscriptionExpired] = useState(
-    !isSuperAdmin && profile.subscription?.active === false,
-  );
-  const [activeTab, setActiveTab] = useState(
-    !isSuperAdmin && profile.subscription?.active === false ? 'Setting' : 'Home',
-  );
+  const [activeTab, setActiveTab] = useState('Home');
 
   // Saat aplikasi pertama dibuka (setelah login): minta permission kontak,
   // jika disetujui sinkronkan kontak ke mst_customer (hanya sekali).
@@ -49,50 +37,21 @@ const TabView = () => {
     syncContactsIfNeeded();
   }, []);
 
-  useEffect(() => {
-    if (subscriptionExpired) setActiveTab('Setting');
-  }, [subscriptionExpired, isSuperAdmin]);
-
-  const refreshSubscription = useCallback(async () => {
-    if (isSuperAdmin) return;
-    const status = await getSubscriptionStatus();
-    if (status) setSubscriptionExpired(status.active === false);
-  }, [isSuperAdmin]);
-
-  useFocusEffect(
-    useCallback(() => {
-      refreshSubscription();
-    }, [refreshSubscription]),
-  );
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', state => {
-      if (state === 'active') refreshSubscription();
-    });
-    const timer = setInterval(refreshSubscription, 60 * 1000);
-    return () => {
-      listener.remove();
-      clearInterval(timer);
-    };
-  }, [refreshSubscription]);
-
-  const shownTab = subscriptionExpired ? 'Setting' : activeTab;
   const renderTabButton = item => {
-    const active = shownTab === item.name;
-    const disabled = subscriptionExpired && item.name !== 'Setting';
+    const active = activeTab === item.name;
     return (
       <TouchableOpacity
         key={item.name}
         onPress={() => setActiveTab(item.name)}
-        disabled={disabled}
         style={styles.tabButton}>
         <View style={[styles.tabInner, active && styles.activeTab]}>
           <Icon
             name={item.icon}
             size={22}
-            color={disabled ? '#C9C9C9' : active ? color.primaryColor : '#9A9A9A'}
+            color={active ? color.primaryColor : '#9A9A9A'}
           />
           <Text
-            style={[styles.tabLabel, active && styles.tabLabelActive, disabled && styles.tabLabelDisabled]}
+            style={[styles.tabLabel, active && styles.tabLabelActive]}
             numberOfLines={1}>
             {item.label}
           </Text>
@@ -104,12 +63,12 @@ const TabView = () => {
   return (
     <SafeAreaView style={{flex: 1, backgroundColor: color.white}}>
       <StatusBar barStyle={'dark-content'} backgroundColor={color.white} />
-          {shownTab === 'Home' && <Home />}
-          {shownTab === 'Chat' && <ChatTab />}
-          {shownTab === 'Batch' && <BatchTab />}
-          {shownTab === 'Item' && <ItemTab />}
-          {shownTab === 'Payment' && <PaymentTab />}
-          {shownTab === 'Setting' && <SettingsView inline subscriptionExpired={subscriptionExpired} />}
+          {activeTab === 'Home' && <Home />}
+          {activeTab === 'Chat' && <ChatTab />}
+          {activeTab === 'Batch' && <BatchTab />}
+          {activeTab === 'Item' && <ItemTab />}
+          {activeTab === 'Payment' && <PaymentTab />}
+          {activeTab === 'Setting' && <SettingsView inline />}
 
         <View style={{position: 'absolute', bottom: 0, left: 0, right: 0}}>
           <View style={styles.wrapper}>
@@ -161,8 +120,5 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: color.primaryColor,
-  },
-  tabLabelDisabled: {
-    color: '#C9C9C9',
   },
 });

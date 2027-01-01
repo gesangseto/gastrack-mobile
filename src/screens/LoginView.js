@@ -1,5 +1,5 @@
 import Icon from '@react-native-vector-icons/lucide';
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -14,16 +14,8 @@ import {
 } from 'react-native';
 import color from '../constant/color';
 import {loginSeller} from '../resource/Login';
-import {fetchSysConfig} from '../resource/Configuration';
-import {
-  getEndpoint,
-  getProfile,
-  getSysConfig,
-  setEndpoint,
-  setProfile,
-  setSysConfig,
-} from '../storage';
-import {getSubscriptionStatus} from '../resource/Subscription';
+import useSubmitGuard from '../hooks/useSubmitGuard';
+import {getEndpoint, setEndpoint, setProfile} from '../storage';
 
 const Field = React.forwardRef(({icon, ...props}, ref) => (
   <View style={styles.field}>
@@ -44,50 +36,21 @@ const normalizeEndpoint = url => {
   return u;
 };
 
-const LoginView = ({navigation, route}) => {
+const LoginView = () => {
   const [api, setApi] = useState(getEndpoint());
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showServer, setShowServer] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const {busy: loading, submit} = useSubmitGuard({minMs: 0});
   const passwordInputRef = useRef(null);
 
-  const handleLogin = async () => {
+  const handleLogin = () => submit(async () => {
     const ep = normalizeEndpoint(api);
     if (ep) setEndpoint(ep);
     if (!username || !password) return;
-    setLoading(true);
-    try {
-      const response = await loginSeller({username, password});
-      if (response) {
-        setProfile(response);
-        const config = await fetchSysConfig();
-        if (config) setSysConfig(config);
-        return navigation.replace('TabView');
-      }
-    } catch (error) {
-      console.log('Login bootstrap error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const checkLogin = async () => {
-      const profile = await getProfile();
-      if (profile) {
-        const subscription = await getSubscriptionStatus();
-        if (subscription) setProfile({...profile, subscription});
-        // Pastikan konfigurasi tersimpan (mis. app di-update tanpa login ulang)
-        if (!getSysConfig()) {
-          const config = await fetchSysConfig();
-          if (config) setSysConfig(config);
-        }
-        navigation.replace('TabView');
-      }
-    };
-    checkLogin();
-  }, [navigation]);
+    const response = await loginSeller({username, password});
+    if (response?.token) setProfile(response);
+  });
 
   return (
     <View style={styles.screen}>

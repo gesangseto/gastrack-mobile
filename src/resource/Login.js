@@ -47,11 +47,10 @@ export const loginSeller = async (Params = {}) => {
 };
 
 // Logout — hapus token sesi di Backend (sys_authentication).
-// Token dikirim otomatis via interceptor $axios.
-export const logoutUser = async () => {
+export const logoutUser = async token => {
   return new Promise(resolve => {
     $axios
-      .post(logoutUrl, {})
+      .post(logoutUrl, {}, {headers: {token}})
       .then(result => {
         let _data = result.data;
         if (_data.error) {

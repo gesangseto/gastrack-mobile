@@ -56,7 +56,9 @@ const ProfileView = ({navigation, route}) => {
           return;
         }
         // Perbarui profile di MMKV agar tampilan tetap sinkron
-        setProfile({...profile, ...form});
+        const current = getProfile();
+        if (!current || current.token !== profile.token) return;
+        setProfile({...current, ...form});
         Toast.show({
           type: 'success',
           text1: 'Success',

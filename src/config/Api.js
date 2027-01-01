@@ -1,8 +1,7 @@
 import axios from 'axios';
 import DeviceInfo from 'react-native-device-info';
-import * as RootNavigation from './RootNavigation';
-import {getEndpoint, getProfile, removeProfile} from '../storage';
-import Toast from 'react-native-toast-message';
+import {handleResponse, handleError} from './apiResponse';
+import {getEndpoint, getProfile} from '../storage';
 
 const generateToken = () => {
   let profile = getProfile();
@@ -20,10 +19,13 @@ $axios.interceptors.request.use(
     config.baseURL = url;
     config.headers = {
       ...config.headers, // ini penting agar header khusus per request tidak tertimpa
-      token: generateToken(),
+      token: config.headers.token || generateToken(),
       'User-Type': deviceProfile,
     };
 
+    if (config.method === 'get' && config.url === '/api/v1/subscription/status') {
+      config.headers['X-Subscription-Passive'] = '1';
+    }
     return config;
   },
   error => {
@@ -31,28 +33,6 @@ $axios.interceptors.request.use(
   },
 );
 
-$axios.interceptors.response.use(
-  response => {
-    let res = response.data;
-    if (res && String(res.status_code) === '401') {
-      Toast.show({
-        type: 'error',
-        text1: '401',
-        text2: res.message,
-      });
-      // Token invalid/expired → logout & kembali ke halaman login
-      removeProfile();
-      RootNavigation.navigateReplace('LoginView');
-      const error = new Error(res.message || 'Unauthorized');
-      error.response = response;
-      return Promise.reject(error);
-    }
-    return Promise.resolve(response);
-  },
-  function (error) {
-    console.log(error);
-    return Promise.reject(error);
-  },
-);
+$axios.interceptors.response.use(handleResponse, handleError);
 
 export default $axios;

@@ -1,5 +1,6 @@
 import Icon from '@react-native-vector-icons/lucide';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useContext, useEffect, useState} from 'react';
+import {SubscriptionContext} from '../../subscriptionAccess';
 import {useSubscriptionTime} from '../../subscriptionTime';
 import {
   ActivityIndicator,
@@ -19,7 +20,7 @@ import {
   createSubscriptionPayment,
   getSubscriptionPayments,
   getSubscriptionPlans,
-  getSubscriptionStatus,
+
 } from '../../resource/Subscription';
 
 const money = value =>
@@ -30,7 +31,7 @@ const money = value =>
   }).format(Number(value) || 0);
 
 const SubscriptionView = ({inline = false, showPlans = true}) => {
-  const [status, setStatus] = useState({active: false, days_remaining: 0});
+  const {status, refresh} = useContext(SubscriptionContext);
   const [plans, setPlans] = useState([]);
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -38,12 +39,11 @@ const SubscriptionView = ({inline = false, showPlans = true}) => {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [nextStatus, nextPlans, nextPayments] = await Promise.all([
-      getSubscriptionStatus(),
+    const [nextPlans, nextPayments] = await Promise.all([
       getSubscriptionPlans(),
       getSubscriptionPayments(),
     ]);
-    if (nextStatus) setStatus(nextStatus);
+
     setPlans(nextPlans);
     setPayments(nextPayments);
     setLoading(false);
@@ -72,6 +72,7 @@ const SubscriptionView = ({inline = false, showPlans = true}) => {
     }
     if (result.payment?.midtrans_redirect_url) {
       Linking.openURL(result.payment.midtrans_redirect_url);
+      refresh();
       load();
     } else {
       Toast.show({
@@ -94,6 +95,9 @@ const SubscriptionView = ({inline = false, showPlans = true}) => {
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.body, inline && styles.bodyInline]}>
+          <TouchableOpacity accessibilityRole="button" onPress={refresh}>
+            <Text style={styles.statusTitle}>Perbarui status subscription</Text>
+          </TouchableOpacity>
           <View
             style={[
               styles.statusCard,

@@ -25,6 +25,7 @@ import React from 'react';
 import {act, create} from 'react-test-renderer';
 import SettingsView from '../src/screens/Settings/SettingsView';
 import SubscriptionView from '../src/screens/Settings/SubscriptionView';
+import {SubscriptionContext} from '../src/subscriptionAccess';
 
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: fn => require('react').useEffect(fn, [fn]),
@@ -36,7 +37,7 @@ jest.mock('../src/layouts/Header', () => 'Header');
 jest.mock('../src/resource/Login', () => ({}));
 jest.mock('../src/storage', () => ({getProfile: () => ({})}));
 jest.mock('../src/resource/Subscription', () => ({
-  getSubscriptionStatus: async () => ({active: true, end_date: '2027-01-01T06:45:00+07:00', days_remaining: 1}),
+
   getSubscriptionPlans: async () => [],
   getSubscriptionPayments: async () => [],
 }));
@@ -45,7 +46,15 @@ test('mounted settings and detail stop showing active countdown at expiry', asyn
   jest.useFakeTimers().setSystemTime(Date.parse('2027-01-01T06:44:00+07:00'));
   let tree;
   try {
-    await act(async () => { tree = create(<><SettingsView inline /><SubscriptionView inline /></>); });
+    const status = {active: true, end_date: '2027-01-01T06:45:00+07:00', days_remaining: 1};
+    await act(async () => {
+      tree = create(
+        <SubscriptionContext.Provider value={{status}}>
+          <SettingsView inline />
+          <SubscriptionView inline />
+        </SubscriptionContext.Provider>,
+      );
+    });
     const text = () => JSON.stringify(tree.toJSON());
     expect(text()).toContain('Subscription Aktif');
     expect(text()).toContain('Subscription berakhir dalam 1 menit');

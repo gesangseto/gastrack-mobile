@@ -1,5 +1,8 @@
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import React from 'react';
+import React, {useEffect, useState} from 'react';
+import {fetchSysConfig} from '../resource/Configuration';
+import {getProfile, setSysConfig} from '../storage';
+import {SubscriptionContext, useSubscriptionAccess} from '../subscriptionAccess';
 const Stack = createNativeStackNavigator();
 
 import Details from '../screens/Details/Details';
@@ -13,7 +16,7 @@ import BatchCreate from '../screens/Batchs/BatchCreate';
 import BatchList from '../screens/Batchs/BatchList';
 import BatchView from '../screens/Batchs/BatchView';
 import BatchItemPicker from '../screens/Batchs/BatchItemPicker';
-import SettingsView from '../screens/Settings/SettingsView';
+import SettingsView, {LogoutButton} from '../screens/Settings/SettingsView';
 import ProfileView from '../screens/Settings/ProfileView';
 import LocalSettingView from '../screens/Settings/LocalSettingView';
 import AppSettingView from '../screens/Settings/AppSettingView';
@@ -39,12 +42,51 @@ import NotificationReportView from '../screens/Notification/NotificationReportVi
 import NotificationQueueView from '../screens/Notification/NotificationQueueView';
 import SubscriptionView from '../screens/Settings/SubscriptionView';
 
+function PaymentOnly() {
+  return (
+    <>
+      <LogoutButton />
+      <SubscriptionView inline />
+    </>
+  );
+}
+
 const Router = () => {
+  const access = useSubscriptionAccess();
+  if (!access.profile) {
+    return (
+      <Stack.Navigator key="login" screenOptions={{headerShown: false}}>
+        <Stack.Screen name="LoginView" component={LoginView} />
+      </Stack.Navigator>
+    );
+  }
+  return (
+    <SubscriptionContext.Provider value={access}>
+      {access.locked ? (
+        <Stack.Navigator key="locked" screenOptions={{headerShown: false}}>
+          <Stack.Screen name="SubscriptionView" component={PaymentOnly} />
+        </Stack.Navigator>
+      ) : <MainStack key={access.profile.token} token={access.profile.token} />}
+    </SubscriptionContext.Provider>
+  );
+};
+
+const MainStack = ({token}) => {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    fetchSysConfig().then(config => {
+      if (!mounted || getProfile()?.token !== token) return;
+      setSysConfig(config || {});
+      setReady(true);
+    });
+    return () => {mounted = false;};
+  }, [token]);
+  if (!ready) return null;
   return (
     <Stack.Navigator
       screenOptions={{headerShown: false, animation: 'slide_from_right'}}
-      initialRouteName="LoginView">
-      <Stack.Screen name="LoginView" component={LoginView} />
+      initialRouteName="TabView">
       <Stack.Screen name="TabView" component={TabView} />
       <Stack.Screen name="ItemCreate" component={ItemCreate} />
       <Stack.Screen name="ItemList" component={ItemList} />
