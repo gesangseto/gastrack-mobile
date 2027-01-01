@@ -1,7 +1,7 @@
 import Icon from '@react-native-vector-icons/lucide';
 import {useFocusEffect} from '@react-navigation/native';
 import moment from 'moment';
-import {useCallback, useMemo, useState} from 'react';
+import {useCallback, useMemo, useRef, useState} from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -28,7 +28,7 @@ const STATUS = {
     bg: '#FEF3C7',
   },
   processing: {
-    label: 'Dikirim',
+    label: 'Sedang dikirim',
     icon: 'loader',
     tint: '#0369A1',
     bg: '#E0F2FE',
@@ -54,6 +54,8 @@ const styleFor = status =>
   };
 
 const dateOf = item => moment(item.sent_date || item.created_date);
+const triggerOf = item => item.payload?.trigger_event ||
+  (item.message_type === 'document' ? 'request_payment' : '');
 
 const NotificationQueueView = () => {
   const [list, setList] = useState([]);
@@ -63,11 +65,15 @@ const NotificationQueueView = () => {
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  const generation = useRef(0);
   const loadData = useCallback(async status => {
+    const request = ++generation.current;
     const [res, counts] = await Promise.all([
       getListNotificationQueue({page: 1, limit: 200, status, recent_days: 30}),
       getNotificationQueueSummary(false, 30),
     ]);
+    if (request !== generation.current) {return;}
+    setRefreshing(false);
     if (res) {
       setList(res.rows);
       setTotal(res.total);
@@ -77,14 +83,24 @@ const NotificationQueueView = () => {
 
   useFocusEffect(
     useCallback(() => {
-      loadData(filter);
+      let active = true;
+      let timer;
+      const refresh = async () => {
+        await loadData(filter);
+        if (active) {timer = setTimeout(refresh, 15000);}
+      };
+      refresh();
+      return () => {
+        active = false;
+        generation.current++;
+        clearTimeout(timer);
+      };
     }, [loadData, filter]),
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
     await loadData(filter);
-    setRefreshing(false);
   };
 
   const selectFilter = key => {
@@ -107,7 +123,8 @@ const NotificationQueueView = () => {
       const name = (item.customer_name || '').toLowerCase();
       const phone = (item.phone || '').toLowerCase();
       const preview = (item.message_preview || '').toLowerCase();
-      return name.includes(q) || phone.includes(q) || preview.includes(q);
+      return name.includes(q) || phone.includes(q) || preview.includes(q) ||
+        triggerOf(item).toLowerCase().includes(q);
     });
   }, [list, search]);
 
@@ -131,6 +148,14 @@ const NotificationQueueView = () => {
             {item.phone || '-'}
             {item.channel_code ? ` · ${item.channel_code}` : ''}
           </Text>
+          {triggerOf(item) ? (
+            <Text style={styles.phone} numberOfLines={1}>
+              {triggerOf(item)}
+              {item.status === 'pending' && item.next_attempt_at
+                ? ` · Jadwal ${moment(item.next_attempt_at).format('DD MMM HH:mm')}`
+                : ''}
+            </Text>
+          ) : null}
           <Text style={styles.preview} numberOfLines={1}>
             {item.message_preview || '-'}
           </Text>
@@ -195,7 +220,7 @@ const NotificationQueueView = () => {
             style={styles.searchInput}
             value={search}
             onChangeText={setSearch}
-            placeholder="Cari customer / nomor / pesan"
+            placeholder="Cari customer / nomor / pesan / trigger"
             autoCapitalize="none"
             autoCorrect={false}
             placeholderTextColor="#B0B0B0"

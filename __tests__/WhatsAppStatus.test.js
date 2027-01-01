@@ -11,6 +11,8 @@ jest.mock('../src/resource/Whatsapp', () => ({
   fetchWhatsAppStatus: jest.fn(),
 }));
 test.each([
+  [{session_state: 'invalid'}, 0, 'Sesi WhatsApp tidak valid'],
+  [{session_state: 'read_error'}, 0, 'Gagal membaca sesi'],
   [{connected: false, session_exists: true}, 0, 'Sesi tersimpan'],
   [false, 0, 'Gagal memuat status'],
   [{connected: true}, 0, 'WhatsApp terhubung.'],

@@ -211,32 +211,21 @@ export const getInvoiceDownloadUrl = (customerId, sessionId) => {
   return `${base}${paymentUrl}/invoice?${qs.toString()}`;
 };
 
-// Kirim tagihan via WhatsApp (POST) — render template REQUEST_PAYMENT.
-// Params: { customer_id, session_id }
-// Resolve: { message, rows: [{ customer_id, phone, message }] }
+export const invoiceInQueue = status =>
+  ['queued', 'pending', 'processing'].includes(status);
+
 export const sendInvoice = async (params = {}, useAlert = true) => {
-  return new Promise(resolve => {
-    $axios
-      .post(`${paymentUrl}/send-invoice`, params)
-      .then(result => {
-        let data = result.data;
-        if (data.error) {
-          // Always surface backend error message, even if useAlert=false
-          // (caller can show its own toast)
-          return resolve({error: true, message: data.message});
-        }
-        Toast.show({
-          type: 'success',
-          text1: 'Success',
-          text2: data.message || 'Tagihan terkirim via WhatsApp',
-        });
-        return resolve(data.data?.[0] || true);
-      })
-      .catch(e => {
-        notifyError(e.message, useAlert);
-        return resolve({error: true, message: e.message});
-      });
-  });
+  try {
+    const {data} = await $axios.post(`${paymentUrl}/send-invoice`, params);
+    const row = data.data?.[0];
+    if (data.error || !row?.status) {
+      return {error: true, message: data.error ? data.message : 'Status pengiriman tidak tersedia.'};
+    }
+    return {...row, message: row.message || data.message};
+  } catch (e) {
+    notifyError(e.message, useAlert);
+    return {error: true, message: e.message};
+  }
 };
 
 // Blast tagihan via WhatsApp (POST) — kirim tagihan ke SEMUA customer yang

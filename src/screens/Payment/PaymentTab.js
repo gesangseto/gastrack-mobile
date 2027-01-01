@@ -23,6 +23,7 @@ import color from '../../constant/color';
 import {
   getPaymentHistory,
   getPaymentSummaryList,
+  invoiceInQueue,
   sendInvoiceBlast,
 } from '../../resource/Payment';
 import {useSessionStore} from '../../store/sessionStore';
@@ -115,32 +116,41 @@ const PaymentTab = () => {
   // DropDownPicker (yang ikut terpicu saat value/items berubah).
   const lastLoadedSessionRef = useRef(null);
 
-  const loadData = async sessionId => {
+  const generation = useRef(0);
+  const loadingData = useRef(false);
+  const loadData = async (sessionId, manual = false) => {
+    const request = ++generation.current;
+    const current = () => mountedRef.current && request === generation.current;
     lastLoadedSessionRef.current = sessionId;
+    loadingData.current = true;
     setLoading(true);
-    // Tanpa session terpilih → jangan muat data tanpa filter session.
-    // (Opsi "Semua Session" sudah dihapus; null hanya terjadi saat tidak ada
-    // session aktif — tampilkan daftar kosong, bukan data seluruh session.)
-    if (!sessionId) {
-      setBills([]);
-      setHistory([]);
-      setLoading(false);
-      return;
+    setRefreshing(manual);
+    try {
+      if (manual) {
+        await fetchSessionList(true);
+        if (!current()) {return;}
+      }
+      if (!sessionId) {
+        setBills([]);
+        setHistory([]);
+        return;
+      }
+      const selected = () => useSessionStore.getState().selectedSession?.id === sessionId;
+      if (!selected()) {return;}
+      const [b, h] = await Promise.all([
+        getPaymentSummaryList({session_id: sessionId}, false),
+        getPaymentHistory({session_id: sessionId}, false),
+      ]);
+      if (!current() || !selected()) {return;}
+      if (b) {setBills(b);}
+      if (h) {setHistory(h);}
+    } finally {
+      if (current()) {
+        loadingData.current = false;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-    const [b, h] = await Promise.all([
-      getPaymentSummaryList({session_id: sessionId}, false),
-      getPaymentHistory({session_id: sessionId}, false),
-    ]);
-    if (!mountedRef.current) {
-      return;
-    }
-    if (b) {
-      setBills(b);
-    }
-    if (h) {
-      setHistory(h);
-    }
-    setLoading(false);
   };
 
   // onChangeValue DropDownPicker: panggil loadData hanya jika session benar-benar
@@ -161,24 +171,41 @@ const PaymentTab = () => {
     selectSession(session);
   };
 
-  // Saat tab Payment aktif: muat daftar session dari cache MMKV (tanpa
-  // network). Data tagihan/riwayat TIDAK di-fetch ulang — hanya saat session
-  // berubah (onChangeValue) atau pull-to-refresh.
   useFocusEffect(
     useCallback(() => {
       initSessionListFromCache();
     }, [initSessionListFromCache]),
   );
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    try {
-      await fetchSessionList(true);
-      loadData(sessionValue);
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  const hasQueued = bills.some(item => invoiceInQueue(item.invoice_status));
+  useFocusEffect(
+    useCallback(() => {
+      if (!sessionValue) {return;}
+      let active = true;
+      let timer;
+      const refresh = async () => {
+        // Prioritaskan muat lengkap agar riwayat dan tagihan tetap sinkron.
+        if (!loadingData.current) {
+          const request = ++generation.current;
+          const rows = await getPaymentSummaryList({session_id: sessionValue}, false);
+          if (!active) {return;}
+          if (rows && request === generation.current &&
+              useSessionStore.getState().selectedSession?.id === sessionValue) {
+            setBills(rows);
+          }
+        }
+        if (hasQueued) {timer = setTimeout(refresh, 15000);}
+      };
+      if (hasQueued) {timer = setTimeout(refresh, 5000);}
+      else if (lastLoadedSessionRef.current === sessionValue) {refresh();}
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }, [sessionValue, hasQueued]),
+  );
+
+  const onRefresh = () => loadData(sessionValue, true);
 
   // ===== Blast tagihan (FAB) — kirim invoice ke semua customer belum lunas =====
   // Jalankan request blast. Session id diambil dari session terpilih di store
@@ -233,7 +260,8 @@ const PaymentTab = () => {
     const summary = rows.length
       ? `${queued} invoice masuk antrean, ${skipped} dilewati`
       : result.message || 'Invoice dijadwalkan untuk dikirim';
-    Toast.show({type: 'success', text1: 'Blast Dijadwalkan', text2: summary});
+    Toast.show({type: queued ? 'info' : 'error', text1: queued ? 'Blast Dijadwalkan' : 'Tidak ada tagihan diantrekan', text2: summary});
+    if (queued && useSessionStore.getState().selectedSession?.id === sessionValue) {loadData(sessionValue);}
   };
 
   // Muat status terbaru karena worker invoice berjalan setelah blast dijadwalkan.
@@ -285,10 +313,14 @@ const PaymentTab = () => {
         ? color.danger
         : '#B9BDC6';
     const invoiceText =
-      invoiceStatus === 'sent'
+      invoiceInQueue(invoiceStatus)
+        ? 'Sedang dikirim'
+        : invoiceStatus === 'sent'
         ? moment(item.invoice_sent_at).format('DD MMM HH:mm')
         : invoiceStatus === 'failed'
         ? moment(item.invoice_attempt_at).format('DD MMM HH:mm')
+        : invoiceStatus === 'skipped'
+        ? 'Dilewati'
         : 'Belum kirim';
     return (
       <Pressable

@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useState} from 'react';
+import {useSubscriptionTime} from '../../subscriptionTime';
 import {
   Alert,
   ScrollView,
@@ -136,6 +137,7 @@ const SettingsView = ({navigation, route, inline = false, subscriptionExpired = 
     );
   };
 
+  const {remaining, expiring} = useSubscriptionTime(subscription);
   return (
     <View style={{flex: 1, backgroundColor: color.white}}>
       {inline && subscriptionOpen ? (
@@ -161,12 +163,10 @@ const SettingsView = ({navigation, route, inline = false, subscriptionExpired = 
         style={[styles.body, inline && styles.bodyInline]}
         contentContainerStyle={styles.bodyContent}>
         {inline && <Text style={styles.inlineTitle}>Setting</Text>}
-        {subscription?.active && subscription.days_remaining != null &&
-          subscription.days_remaining >= 0 && subscription.days_remaining <= 7 && !reminderDismissed && (
+        {expiring && !reminderDismissed && (
           <View style={styles.reminder}>
             <Text style={styles.reminderText}>
-              {subscription.days_remaining === 0 ? 'Subscription berakhir hari ini.' :
-                `Subscription berakhir dalam ${subscription.days_remaining} hari.`} Segera perpanjang masa aktif.
+              {`Subscription berakhir dalam ${remaining}.`} Segera perpanjang masa aktif.
             </Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tutup pengingat"
               onPress={() => setReminderDismissed(true)} style={styles.dismiss}>

@@ -77,11 +77,14 @@ const MessageTemplateEdit = ({route}) => {
 
   useFocusEffect(
     useCallback(() => {
-      getListTemplateVariable({}, false).then(res => {
-        if (Array.isArray(res)) {
-          setVariables(res);
-        }
-      });
+      let active = true;
+      const trigger = route?.params?.item?.trigger_event;
+      setVariables([]);
+      if (trigger) {
+        getListTemplateVariable({for_trigger: trigger}, false).then(res => {
+          if (active && Array.isArray(res)) {setVariables(res);}
+        });
+      }
       if (route?.params?.item) {
         const item = route.params.item;
         setFormData({
@@ -98,8 +101,8 @@ const MessageTemplateEdit = ({route}) => {
           status: item.status || 'Active',
         });
       }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []),
+      return () => {active = false;};
+    }, [route?.params?.item]),
   );
 
   const setField = (key, value) => {

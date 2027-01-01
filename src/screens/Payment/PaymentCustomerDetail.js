@@ -19,6 +19,7 @@ import {
   getPaymentHistory,
   getPaymentItems,
   getPaymentSummary,
+  invoiceInQueue,
   sendInvoice,
 } from '../../resource/Payment';
 import {downloadInvoicePdf} from '../../helper/downloadInvoice';
@@ -62,24 +63,16 @@ const PaymentCustomerDetail = ({route}) => {
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  const mountedRef = useRef(true);
-  useFocusEffect(
-    useCallback(() => {
-      mountedRef.current = true;
-      return () => {
-        mountedRef.current = false;
-      };
-    }, []),
-  );
-
+  const generation = useRef(0);
   const loadData = async () => {
+    const request = ++generation.current;
     setLoading(true);
     const [s, it, hist] = await Promise.all([
       getPaymentSummary(customer_id, session_id, false),
       getPaymentItems(customer_id, session_id, false),
       getPaymentHistory({customer_id, session_id}, false),
     ]);
-    if (!mountedRef.current) {
+    if (request !== generation.current) {
       return;
     }
     if (s) {
@@ -98,34 +91,55 @@ const PaymentCustomerDetail = ({route}) => {
   useFocusEffect(
     useCallback(() => {
       loadData();
+      return () => {generation.current++;};
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [customer_id, session_id]),
   );
 
   const status = summary?.payment_status || 'UNPAID';
 
+  const queued = invoiceInQueue(summary?.invoice_status);
+  useFocusEffect(
+    useCallback(() => {
+      if (loading || !queued) {return;}
+      let active = true;
+      let timer;
+      const refresh = async () => {
+        const latest = await getPaymentSummary(customer_id, session_id, false);
+        if (!active) {return;}
+        if (latest) {setSummary(latest);}
+        if (!latest || invoiceInQueue(latest.invoice_status)) {
+          timer = setTimeout(refresh, 15000);
+        }
+      };
+      timer = setTimeout(refresh, 5000);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }, [loading, queued, customer_id, session_id]),
+  );
+
+  const sendDisabled = loading || sending || queued;
   const handleSendInvoice = async () => {
-    if (sending) return;
+    if (sendDisabled) {return;}
+    const request = generation.current;
     setSending(true);
     const result = await sendInvoice({customer_id, session_id}, false);
     setSending(false);
-    if (result && result.error) {
+    if (request !== generation.current) {return;}
+    if (invoiceInQueue(result.status)) {
+      setSummary(prev => ({...prev, invoice_status: result.status}));
       Toast.show({
-        type: 'error',
-        text1: 'Gagal',
-        text2: result.message || 'Gagal kirim tagihan via WhatsApp',
-      });
-    } else if (result) {
-      Toast.show({
-        type: 'success',
-        text1: 'Berhasil',
-        text2: 'Tagihan terkirim ke WhatsApp customer',
+        type: 'info',
+        text1: result.status === 'processing' ? 'Sedang dikirim' : 'Tagihan masuk antrean',
+        text2: result.message,
       });
     } else {
       Toast.show({
         type: 'error',
-        text1: 'Gagal',
-        text2: 'Gagal kirim tagihan via WhatsApp',
+        text1: result.status === 'skipped' ? 'Tagihan tidak diantrekan' : 'Gagal',
+        text2: result.message || 'Gagal kirim tagihan via WhatsApp',
       });
     }
   };
@@ -213,10 +227,12 @@ const PaymentCustomerDetail = ({route}) => {
                       ? styles.summaryInvoiceFailed
                       : null,
                   ]}>
-                  {summary?.invoice_status === 'sent'
-                    ? moment(summary.invoice_sent_at).format(
-                        'DD MMM YYYY, HH:mm',
-                      )
+                  {queued
+                    ? 'Sedang dikirim'
+                    : summary?.invoice_status === 'sent'
+                    ? `Terkirim · ${moment(summary.invoice_sent_at).format('DD MMM YYYY, HH:mm')}`
+                    : summary?.invoice_status === 'skipped'
+                    ? 'Dilewati'
                     : summary?.invoice_status === 'failed'
                     ? `Gagal · ${moment(summary.invoice_attempt_at).format(
                         'DD MMM YYYY, HH:mm',
@@ -224,7 +240,7 @@ const PaymentCustomerDetail = ({route}) => {
                     : 'Belum terkirim'}
                 </Text>
               </View>
-              {summary?.invoice_status === 'failed' && summary?.invoice_error ? (
+              {['failed', 'skipped'].includes(summary?.invoice_status) && summary?.invoice_error ? (
                 <Text style={styles.invoiceErrorText} numberOfLines={4}>
                   {summary.invoice_error_stage
                     ? `[${summary.invoice_error_stage}] `
@@ -454,10 +470,10 @@ const PaymentCustomerDetail = ({route}) => {
           {status !== 'PAID' && (
             <TouchableOpacity
               onPress={handleSendInvoice}
-              disabled={sending}
+              disabled={sendDisabled}
               style={[
                 styles.sendButtonInline,
-                sending && styles.saveButtonDisabled,
+                sendDisabled && styles.saveButtonDisabled,
               ]}>
               <Icon
                 name="send"

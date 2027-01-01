@@ -1,5 +1,6 @@
 import Icon from '@react-native-vector-icons/lucide';
 import {useCallback, useEffect, useState} from 'react';
+import {useSubscriptionTime} from '../../subscriptionTime';
 import {
   ActivityIndicator,
   AppState,
@@ -81,6 +82,7 @@ const SubscriptionView = ({inline = false, showPlans = true}) => {
     }
   };
 
+  const {remaining, expiring} = useSubscriptionTime(status);
   return (
     <View style={{flex: 1, backgroundColor: color.white}}>
       {!inline && <Header title="Subscription" />}
@@ -95,21 +97,21 @@ const SubscriptionView = ({inline = false, showPlans = true}) => {
           <View
             style={[
               styles.statusCard,
-              status.active ? styles.statusActive : styles.statusExpired,
+              remaining ? styles.statusActive : styles.statusExpired,
             ]}>
             <Icon
-              name={status.active ? 'badge-check' : 'circle-alert'}
+              name={remaining ? 'badge-check' : 'circle-alert'}
               size={24}
-              color={status.active ? '#166534' : '#991B1B'}
+              color={remaining ? '#166534' : '#991B1B'}
             />
             <View style={{flex: 1}}>
               <Text style={styles.statusTitle}>
-                {status.active ? 'Subscription Aktif' : 'Subscription Tidak Aktif'}
+                {remaining ? 'Subscription Aktif' : 'Subscription Tidak Aktif'}
               </Text>
-              {status.active ? (
+              {remaining ? (
                 <Text style={styles.statusText}>
                   Berakhir {status.end_date ? new Date(status.end_date).toLocaleDateString('id-ID') : '-'}
-                  {' · '}{status.days_remaining} hari lagi
+                  {' · '}{remaining} lagi
                 </Text>
               ) : (
                 <Text style={styles.statusText}>
@@ -119,7 +121,7 @@ const SubscriptionView = ({inline = false, showPlans = true}) => {
             </View>
           </View>
 
-          {status.active && status.days_remaining <= 7 && (
+          {expiring && (
             <View style={styles.warning}>
               <Icon name="clock-alert" size={18} color="#92400E" />
               <Text style={styles.warningText}>Segera perpanjang subscription.</Text>

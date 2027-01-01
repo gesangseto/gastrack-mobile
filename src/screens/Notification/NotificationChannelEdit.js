@@ -84,7 +84,8 @@ const NotificationChannelEdit = ({route}) => {
     try {
       const status = await fetchWhatsAppStatus();
       setWaStatus(status || null);
-      if (!status || status.connected || status.session_exists) {return;}
+      if (!status || status.connected || status.session_exists ||
+          (status.session_state && status.session_state !== 'none')) {return;}
       const qrData = await fetchWhatsAppQR();
       if (qrData) {
         setWaStatus({...status, ...qrData});
@@ -267,6 +268,10 @@ const NotificationChannelEdit = ({route}) => {
                       ? waStatus && !waStatus.session_exists ? 'Menyiapkan QR...' : 'Memuat status WhatsApp...'
                       : !waStatus
                       ? 'Gagal memuat status WhatsApp. Coba lagi.'
+                      : waStatus.session_state === 'invalid'
+                      ? 'Sesi WhatsApp tidak valid. Hubungi pengelola sebelum menghapus sesi.'
+                      : waStatus.session_state === 'read_error'
+                      ? 'Gagal membaca sesi WhatsApp. Coba lagi.'
                       : waStatus.session_exists
                       ? waStatus.reconnecting
                         ? 'Sesi tersimpan. WhatsApp sedang menyambung ulang.'
@@ -285,7 +290,7 @@ const NotificationChannelEdit = ({route}) => {
                       onPress={loadWhatsapp}>
                       <Icon name="refresh-cw" size={14} color={color.primaryColor} />
                       <Text style={styles.secondaryBtnText}>
-                        {waLoading ? 'Memuat...' : waStatus?.session_exists ? 'Cek Status' : 'Muat QR / Cek Status'}
+                        {waLoading ? 'Memuat...' : waStatus?.session_exists || (waStatus?.session_state && waStatus.session_state !== 'none') ? 'Cek Status' : 'Muat QR / Cek Status'}
                       </Text>
                     </TouchableOpacity>
                     {waStatus?.connected && (
